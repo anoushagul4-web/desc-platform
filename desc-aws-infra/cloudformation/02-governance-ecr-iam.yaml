@@ -1,0 +1,72 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: DESC - Private Amazon ECR (Immutable Tags) + AWS Budget SNS Alerts (50/80/100%)
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Default: ops-alerts@desc-shankar.example
+
+Resources:
+  BudgetAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: desc-budget-alerts
+      Subscription:
+        - Endpoint: !Ref AlertEmail
+          Protocol: email
+
+  MonthlyCloudBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: DESC-Shankar-Monthly-Budget
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: 335, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers: [{ SubscriptionType: SNS, Address: !Ref BudgetAlertTopic }]
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers: [{ SubscriptionType: SNS, Address: !Ref BudgetAlertTopic }]
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers: [{ SubscriptionType: SNS, Address: !Ref BudgetAlertTopic }]
+
+  SisEcrRepo:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: desc-sis-app
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+
+  MoodleEcrRepo:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: desc-moodle-lms
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+
+  WordPressEcrRepo:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: desc-public-website
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+
+  ReportsEcrRepo:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: desc-nightly-reports
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }

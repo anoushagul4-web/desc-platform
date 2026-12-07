@@ -1,0 +1,39 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: desc-nightly-reports
+  namespace: staging
+spec:
+  schedule: "0 21 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: desc-app-sa
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            fsGroup: 101
+          containers:
+            - name: nightly-reports
+              image: docker.io/library/desc-nightly-reports:v1.0.0
+              imagePullPolicy: Never
+              envFrom:
+                - configMapRef:
+                    name: desc-app-config
+                - secretRef:
+                    name: desc-db-secrets
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: reports
+                  mountPath: /var/reports
+          volumes:
+            - name: reports
+              persistentVolumeClaim:
+                claimName: reports-pvc

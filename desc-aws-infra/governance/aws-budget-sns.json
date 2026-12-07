@@ -1,0 +1,20 @@
+{
+  "BudgetName": "DESC-Shankar-Monthly-Budget",
+  "BudgetType": "COST",
+  "TimeUnit": "MONTHLY",
+  "BudgetLimit": { "Amount": "335", "Unit": "USD" },
+  "NotificationsWithSubscribers": [
+    {
+      "Notification": { "NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 50, "ThresholdType": "PERCENTAGE" },
+      "Subscribers": [{ "SubscriptionType": "SNS", "Address": "arn:aws:sns:ap-south-1:ACCOUNT_ID:desc-budget-alerts" }]
+    },
+    {
+      "Notification": { "NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 80, "ThresholdType": "PERCENTAGE" },
+      "Subscribers": [{ "SubscriptionType": "SNS", "Address": "arn:aws:sns:ap-south-1:ACCOUNT_ID:desc-budget-alerts" }]
+    },
+    {
+      "Notification": { "NotificationType": "FORECASTED", "ComparisonOperator": "GREATER_THAN", "Threshold": 100, "ThresholdType": "PERCENTAGE" },
+      "Subscribers": [{ "SubscriptionType": "SNS", "Address": "arn:aws:sns:ap-south-1:ACCOUNT_ID:desc-budget-alerts" }]
+    }
+  ]
+}

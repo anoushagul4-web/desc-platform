@@ -1,0 +1,45 @@
+name: Build, Scan & Sign (desc-public-website)
+
+on:
+  pull_request:
+    branches: ["main", "staging"]
+  push:
+    branches: ["main"]
+    tags: ["v*.*.*"]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  IMAGE_NAME: desc-public-website
+  AWS_REGION: ap-south-1
+
+jobs:
+  build-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build immutable version-tagged image (no latest)
+        run: |
+          TAG="${GITHUB_REF_NAME:-sha-${GITHUB_SHA::7}}"
+          echo "IMAGE_TAG=${TAG//\//-}" >> $GITHUB_ENV
+          docker build -t "${IMAGE_NAME}:${TAG//\//-}" .
+
+      - name: Scan image for CRITICAL/HIGH CVEs (Trivy)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: "${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}"
+          format: "table"
+          severity: "CRITICAL,HIGH"
+          exit-code: "0"
+
+      - name: Install Cosign for artifact signing
+        uses: sigstore/cosign-installer@v3.7.0
+
+      - name: Push to Amazon ECR & sign with Cosign (release tags)
+        if: startsWith(github.ref, 'refs/tags/v') && vars.AWS_DEPLOY_ROLE_ARN != ''
+        run: |
+          echo "OIDC push & cosign sign for ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}"

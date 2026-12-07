@@ -1,0 +1,35 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: DESC - Amazon ECS Fargate Cluster & CloudWatch Log Groups
+
+Resources:
+  ProdECSCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: desc-prod-cluster
+      ClusterSettings:
+        - Name: containerInsights
+          Value: enabled
+
+  SisLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecs/desc-sis-prod
+      RetentionInDays: 30
+
+  MoodleLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecs/desc-moodle-prod
+      RetentionInDays: 30
+
+  WordPressLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecs/desc-wp-prod
+      RetentionInDays: 30
+
+  ReportsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecs/desc-nightly-reports-prod
+      RetentionInDays: 30

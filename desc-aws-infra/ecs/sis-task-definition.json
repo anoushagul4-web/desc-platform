@@ -1,0 +1,26 @@
+{
+  "family": "desc-sis-prod",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/desc-ecs-execution-role",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/desc-sis-task-role",
+  "containerDefinitions": [
+    {
+      "name": "desc-sis",
+      "image": "ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/desc-sis-app:v1.0.0",
+      "essential": true,
+      "portMappings": [{ "containerPort": 8080, "protocol": "tcp" }],
+      "environment": [
+        { "name": "APP_ENV", "value": "production" },
+        { "name": "DB_HOST", "value": "desc-prod-rds.ap-south-1.rds.amazonaws.com" },
+        { "name": "DB_NAME", "value": "desc_sis" }
+      ],
+      "secrets": [
+        { "name": "DB_USER", "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:desc/prod/sis-db:username::" },
+        { "name": "DB_PASS", "valueFrom": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:desc/prod/sis-db:password::" }
+      ]
+    }
+  ]
+}

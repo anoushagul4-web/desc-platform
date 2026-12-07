@@ -1,0 +1,149 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: DESC Shankar Mardan - Production ALB, ECS Fargate Services, IAM Roles & RDS MySQL
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  PublicSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  PrivateSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+  SisImageUri:
+    Type: String
+    Default: "123456789012.dkr.ecr.ap-south-1.amazonaws.com/desc-sis-app:v1.0.0"
+  DbMasterPassword:
+    Type: String
+    NoEcho: true
+
+Resources:
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow HTTP/HTTPS from Internet to ALB
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
+
+  EcsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow traffic only from ALB on port 8080
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref AlbSecurityGroup }
+
+  RdsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow MySQL 3306 only from ECS tasks
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 3306, ToPort: 3306, SourceSecurityGroupId: !Ref EcsSecurityGroup }
+
+  ProdALB:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: desc-prod-alb
+      Scheme: internet-facing
+      SecurityGroups: [!Ref AlbSecurityGroup]
+      Subnets: !Ref PublicSubnets
+
+  SisTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: desc-sis-tg
+      Port: 8080
+      Protocol: HTTP
+      TargetType: ip
+      VpcId: !Ref VpcId
+      HealthCheckPath: /health.php
+
+  AlbHttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref ProdALB
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref SisTargetGroup
+
+  EcsExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private subnets for DESC RDS MySQL
+      SubnetIds: !Ref PrivateSubnets
+
+  ProdRDS:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: desc-prod-mysql
+      Engine: mysql
+      EngineVersion: "8.0"
+      DBInstanceClass: db.t4g.medium
+      AllocatedStorage: 100
+      StorageType: gp3
+      MultiAZ: true
+      StorageEncrypted: true
+      BackupRetentionPeriod: 7
+      MasterUsername: desc_admin
+      MasterUserPassword: !Ref DbMasterPassword
+      VPCSecurityGroups: [!Ref RdsSecurityGroup]
+      DBSubnetGroupName: !Ref DbSubnetGroup
+
+  SisTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: desc-sis-prod
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      Cpu: "512"
+      Memory: "1024"
+      ExecutionRoleArn: !Ref EcsExecutionRole
+      ContainerDefinitions:
+        - Name: desc-sis
+          Image: !Ref SisImageUri
+          Essential: true
+          PortMappings: [{ ContainerPort: 8080 }]
+          Environment:
+            - { Name: APP_ENV, Value: production }
+            - { Name: DB_HOST, Value: !GetAtt ProdRDS.Endpoint.Address }
+            - { Name: DB_NAME, Value: desc_sis }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: /ecs/desc-sis-prod
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ecs
+
+  SisService:
+    Type: AWS::ECS::Service
+    DependsOn: AlbHttpListener
+    Properties:
+      ServiceName: desc-sis-svc
+      Cluster: desc-prod-cluster
+      LaunchType: FARGATE
+      DesiredCount: 2
+      TaskDefinition: !Ref SisTaskDefinition
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: !Ref PrivateSubnets
+          SecurityGroups: [!Ref EcsSecurityGroup]
+          AssignPublicIp: DISABLED
+      LoadBalancers:
+        - ContainerName: desc-sis
+          ContainerPort: 8080
+          TargetGroupArn: !Ref SisTargetGroup

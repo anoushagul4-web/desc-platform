@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: desc-app-sa
+  namespace: staging
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: staging-config-reader
+  namespace: staging
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: desc-app-sa-binding
+  namespace: staging
+subjects:
+  - kind: ServiceAccount
+    name: desc-app-sa
+    namespace: staging
+roleRef:
+  kind: Role
+  name: staging-config-reader
+  apiGroup: rbac.authorization.k8s.io

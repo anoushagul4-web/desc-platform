@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: desc-db-pvc
+  namespace: staging
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: moodledata-pvc
+  namespace: staging
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wp-uploads-pvc
+  namespace: staging
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reports-pvc
+  namespace: staging
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: desc-db
+  namespace: staging
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: desc-db
+  template:
+    metadata:
+      labels:
+        app: desc-db
+    spec:
+      containers:
+        - name: mariadb
+          image: docker.io/library/mariadb:10.11
+          imagePullPolicy: Never
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+          args: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MARIADB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: desc-db-secrets
+                  key: MARIADB_ROOT_PASSWORD
+          resources:
+            requests:
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          volumeMounts:
+            - name: db-data
+              mountPath: /var/lib/mysql
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: db-data
+          persistentVolumeClaim:
+            claimName: desc-db-pvc
+        - name: db-init
+          configMap:
+            name: desc-db-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: desc-db
+  namespace: staging
+spec:
+  type: ClusterIP
+  selector:
+    app: desc-db
+  ports:
+    - port: 3306
+      targetPort: 3306

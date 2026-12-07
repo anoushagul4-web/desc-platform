@@ -1,0 +1,22 @@
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-affinity-pod
+  namespace: affinity-lab
+  labels:
+    app: backend
+spec:
+  affinity:
+    podAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - web
+          topologyKey: kubernetes.io/hostname
+  containers:
+    - name: nginx
+      image: nginx:1.27

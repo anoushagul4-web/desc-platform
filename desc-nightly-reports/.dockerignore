@@ -1,0 +1,4 @@
+.git
+.gitignore
+reports/
+__pycache__/

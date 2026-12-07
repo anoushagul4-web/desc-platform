@@ -1,0 +1,186 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: desc-sis
+  namespace: staging
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: desc-sis
+  template:
+    metadata:
+      labels:
+        app: desc-sis
+    spec:
+      serviceAccountName: desc-app-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        fsGroup: 33
+      containers:
+        - name: sis
+          image: desc-sis-app:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: desc-app-config
+            - secretRef:
+                name: desc-db-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /health.php
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health.php
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: desc-sis-svc
+  namespace: staging
+spec:
+  type: ClusterIP
+  selector:
+    app: desc-sis
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: desc-moodle
+  namespace: staging
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: desc-moodle
+  template:
+    metadata:
+      labels:
+        app: desc-moodle
+    spec:
+      serviceAccountName: desc-app-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        fsGroup: 33
+      containers:
+        - name: moodle
+          image: docker.io/library/desc-moodle-lms:v1.0.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: desc-app-config
+            - secretRef:
+                name: desc-db-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: moodledata
+              mountPath: /var/www/moodledata
+          readinessProbe:
+            httpGet:
+              path: /health.php
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: moodledata
+          persistentVolumeClaim:
+            claimName: moodledata-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: desc-moodle-svc
+  namespace: staging
+spec:
+  type: ClusterIP
+  selector:
+    app: desc-moodle
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: desc-wp
+  namespace: staging
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: desc-wp
+  template:
+    metadata:
+      labels:
+        app: desc-wp
+    spec:
+      serviceAccountName: desc-app-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 33
+        fsGroup: 33
+      containers:
+        - name: wordpress
+          image: docker.io/library/desc-public-website:v1.0.0
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: desc-app-config
+            - secretRef:
+                name: desc-db-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: wp-uploads
+              mountPath: /var/www/html/wp-content/uploads
+          readinessProbe:
+            httpGet:
+              path: /health.php
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 15
+      volumes:
+        - name: wp-uploads
+          persistentVolumeClaim:
+            claimName: wp-uploads-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: desc-wp-svc
+  namespace: staging
+spec:
+  type: ClusterIP
+  selector:
+    app: desc-wp
+  ports:
+    - port: 80
+      targetPort: 8080
