@@ -1,3 +1,4 @@
+
 name: Build, Scan & Sign (desc-public-website)
 
 on:
@@ -26,7 +27,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME:-sha-${GITHUB_SHA::7}}"
           echo "IMAGE_TAG=${TAG//\//-}" >> $GITHUB_ENV
-          docker build -t "${IMAGE_NAME}:${TAG//\//-}" .
+          docker build -t "${IMAGE_NAME}:${TAG//\//-}" ./desc-public-website
 
       - name: Scan image for CRITICAL/HIGH CVEs (Trivy)
         uses: aquasecurity/trivy-action@master
@@ -43,3 +44,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') && vars.AWS_DEPLOY_ROLE_ARN != ''
         run: |
           echo "OIDC push & cosign sign for ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}"
+

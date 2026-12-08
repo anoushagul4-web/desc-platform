@@ -26,7 +26,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME:-sha-${GITHUB_SHA::7}}"
           echo "IMAGE_TAG=${TAG//\//-}" >> $GITHUB_ENV
-          docker build -t "${IMAGE_NAME}:${TAG//\//-}" .
+          docker build -t "${IMAGE_NAME}:${TAG//\//-}" ./desc-sis-app
 
       - name: Scan image for CRITICAL/HIGH CVEs (Trivy)
         uses: aquasecurity/trivy-action@master
